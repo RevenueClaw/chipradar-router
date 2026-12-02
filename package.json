@@ -1,0 +1,13 @@
+{
+  "name": "chipradar-router",
+  "version": "0.1.0",
+  "description": "Route OpenRouter calls with ChipRadar live door telemetry; client-side failover, zero proxying.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc", "prepare": "tsc" },
+  "files": ["dist"],
+  "license": "MIT",
+  "repository": "github:RevenueClaw/chipradar-router",
+  "keywords": ["openrouter", "llm-routing", "failover", "telemetry"],
+  "devDependencies": { "typescript": "^5.4.0" }
+}

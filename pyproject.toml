@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chipradar-router"
+version = "0.1.0"
+description = "Route OpenRouter calls with ChipRadar live door telemetry; client-side failover, zero proxying."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "RevenueClaw" }]
+keywords = ["openrouter", "llm-routing", "failover", "telemetry"]
+classifiers = ["Programming Language :: Python :: 3", "Intended Audience :: Developers", "License :: OSI Approved :: MIT License"]
+
+[tool.setuptools]
+packages = ["chipradar_router"]

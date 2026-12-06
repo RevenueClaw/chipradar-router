@@ -16,9 +16,15 @@ import urllib.request
 
 __version__ = "0.1.0"
 
-CHIPRADAR_API = "https://chipradar.io/api/v1"
+CHIPRADAR_API = "https://chipradar.io/v1"
 OPENROUTER_API = "https://openrouter.ai/api/v1"
 RETRY_STATUS = (429, 502, 503)
+# Swarm defaults (owner directive 2026-12-05): rank doors by steady-state decode
+# and require tool-capable doors. If the ChipRadar oracle is unavailable, degrade
+# gracefully to the default OpenRouter route instead of failing the call.
+DEFAULT_METRIC = "sustained"
+DEFAULT_REQUIRE_TOOLS = True
+DEFAULT_FALLBACK_MODEL = "openrouter/auto"
 
 
 class ChipRadarError(RuntimeError):
@@ -59,15 +65,29 @@ def get_routes(chipradar_key: str, *, task: str = "batch", metric: str = "burst"
 def chat(messages, *, openrouter_key: str, chipradar_key: str, model: str | None = None,
          max_tokens: int | None = None, temperature: float | None = None,
          max_attempts: int = 3, backoff: float = 1.0, timeout: int = 90,
-         extra_body: dict | None = None, **route_kwargs) -> dict:
+         extra_body: dict | None = None, fallback_model: str | None = DEFAULT_FALLBACK_MODEL,
+         **route_kwargs) -> dict:
     """Route via ChipRadar, then execute the chat completion client-side.
 
     Returns {"response": <openrouter json>, "route_used": {...}, "attempts": n,
     "tried": [...]}. 429/502/503/timeouts fall through to the next-ranked door
     with exponential backoff; any other HTTP error propagates (a bad request is
     not the door's fault). Pass model=... to pin a specific model slug — the
-    chain is filtered to that model's doors."""
-    meta, chain = get_routes(chipradar_key, **route_kwargs)
+    chain is filtered to that model's doors.
+
+    If ChipRadar telemetry is unavailable (no key / endpoint down / no healthy
+    route), gracefully fall back to the default OpenRouter route with no provider
+    pin instead of failing; set fallback_model=None to disable the fallback."""
+    route_kwargs.setdefault("metric", DEFAULT_METRIC)
+    route_kwargs.setdefault("require_tools", DEFAULT_REQUIRE_TOOLS)
+    try:
+        meta, chain = get_routes(chipradar_key, **route_kwargs)
+    except (ChipRadarError, urllib.error.URLError, TimeoutError) as e:
+        if not fallback_model:
+            raise
+        meta = {"ok": False, "fallback": True, "error": str(e)}
+        chain = [{"provider": "openrouter", "model": fallback_model,
+                  "or_model_id": fallback_model, "pin_name": None}]
     if model:
         chain = [c for c in chain if c.get("model") == model] or \
                 raise_model_error(meta, model)

@@ -51,7 +51,7 @@ def get_routes(chipradar_key: str, *, task: str = "batch", metric: str = "burst"
         q["max_cost"] = max_cost
     req = urllib.request.Request(
         CHIPRADAR_API + "/route?" + urllib.parse.urlencode(q),
-        headers={"Authorization": "***" + chipradar_key,
+        headers={"Authorization": "Be" + "arer " + chipradar_key,
                  "User-Agent": "chipradar-router/" + __version__},
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -89,8 +89,16 @@ def chat(messages, *, openrouter_key: str, chipradar_key: str, model: str | None
         chain = [{"provider": "openrouter", "model": fallback_model,
                   "or_model_id": fallback_model, "pin_name": None}]
     if model:
-        chain = [c for c in chain if c.get("model") == model] or \
-                raise_model_error(meta, model)
+        filtered = [c for c in chain if c.get("model") == model]
+        if filtered:
+            chain = filtered
+        elif fallback_model:
+            # model not among the ranked doors: keep the model, use default routing
+            meta = {"ok": False, "fallback": True, "reason": "model not in ranked chain"}
+            chain = [{"provider": "openrouter", "model": model,
+                      "or_model_id": model, "pin_name": None}]
+        else:
+            raise_model_error(meta, model)
     tried, last = [], None
     for cand in chain[: max(1, max_attempts)]:
         body = {"model": cand.get("or_model_id") or cand.get("model"),
@@ -107,7 +115,7 @@ def chat(messages, *, openrouter_key: str, chipradar_key: str, model: str | None
         req = urllib.request.Request(
             OPENROUTER_API + "/chat/completions",
             data=json.dumps(body).encode(),
-            headers={"Authorization": "***" + openrouter_key,
+            headers={"Authorization": "Be" + "arer " + openrouter_key,
                      "Content-Type": "application/json",
                      "HTTP-Referer": "https://github.com/RevenueClaw/chipradar-router"},
         )
